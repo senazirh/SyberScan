@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyberScan - Sistem Durumu Global Görünüm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #0d1117;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #161b22;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 3px;
+        }
+        @keyframes radar-rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-radar {
+            animation: radar-rotate 2s linear infinite;
+            display: block !important;
+        }
+    </style>
+</head>
+<body class="text-gray-300 flex h-screen overflow-hidden select-none">
+
+    <aside class="w-56 flex-shrink-0 bg-[#161b22] border-r border-[#30363d] flex flex-col justify-between">
+        <div>
+            <div class="p-6 border-b border-[#30363d] flex items-center gap-3">
+                <i class="fa-solid fa-shield-halved text-cyan-400 text-2xl"></i>
+                <span class="font-bold text-lg text-white tracking-wider">SYBERSCAN</span>
+            </div>
+            
+            <nav class="p-4 space-y-2" id="sidebarMenu">
+                <button onclick="switchTab('analiz-paneli')" id="btn-analiz-paneli" class="w-full flex items-center gap-3 px-4 py-3 bg-[#1f242c] text-cyan-400 rounded-lg font-medium transition text-left">
+                    <i class="fa-solid fa-chart-line"></i> ANALİZ PANELİ
+                </button>
+                <button onclick="switchTab('tehdit-merkezi')" id="btn-tehdit-merkezi" class="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:bg-[#1f242c]/50 hover:text-white rounded-lg font-medium transition text-left">
+                    <i class="fa-solid fa-triangle-exclamation"></i> TEHDİT MERKEZİ
+                </button>
+                <button onclick="switchTab('varlik-yonetimi')" id="btn-varlik-yonetimi" class="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:bg-[#1f242c]/50 hover:text-white rounded-lg font-medium transition text-left">
+                    <i class="fa-solid fa-server"></i> VARLIK YÖNETİMİ
+                </button>
+                <button onclick="switchTab('islemler')" id="btn-islemler" class="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:bg-[#1f242c]/50 hover:text-white rounded-lg font-medium transition text-left">
+                    <i class="fa-solid fa-list-check"></i> İŞLEMLER
+                </button>
+                <button onclick="switchTab('uyumluluk')" id="btn-uyumluluk" class="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:bg-[#1f242c]/50 hover:text-white rounded-lg font-medium transition text-left">
+                    <i class="fa-solid fa-file-contract"></i> UYUMLULUK
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-[#30363d] flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 border border-cyan-500/30">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-white">Yönetici</p>
+                    <p class="text-xs text-gray-500">Sena Zırh</p>
+                </div>
+            </div>
+            <i class="fa-solid fa-chevron-down text-gray-500 text-xs"></i>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden bg-[#0d1117]">
+        
+        <header class="h-16 border-b border-[#30363d] px-4 flex justify-between items-center gap-4 bg-[#161b22]">
+            <!-- min-w-0 + truncate: yer daraldığında kırpılan taraf başlık olsun,
+                 sağdaki tarama/PDF butonları değil. -->
+            <div class="min-w-0 flex-1">
+                <h1 class="text-lg font-bold text-white tracking-wide truncate" id="headerTitle">SİSTEM DURUMU - GLOBAL GÖRÜNÜM</h1>
+                <p class="text-[11px] text-gray-500 truncate" id="headerSub">Güvenlik Kontrol Paneli - Canlı Ağ Analizi</p>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0" id="headerControlArea">
+                <div class="relative flex-shrink-0">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-500">
+                        <i class="fa-solid fa-globe text-[11px]"></i>
+                    </span>
+                    <input type="text" id="targetIp" value="10.203.1.32" placeholder="Hedef IP" class="bg-[#0d1117] border border-[#30363d] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 w-32">
+                </div>
+                <div class="relative flex-shrink-0">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-500">
+                        <i class="fa-solid fa-plug text-[11px]"></i>
+                    </span>
+                    <input type="text" id="targetPorts" placeholder="Portlar (örn: 22,80)" class="bg-[#0d1117] border border-[#30363d] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 w-40" title="Boş bırakırsanız tüm kritik portlar taranır.">
+                </div>
+                <label for="autoDiscover" title="Port taraması bittikten sonra hedefin bulunduğu yerel ağdaki aktif cihazlar otomatik olarak tespit edilir." class="flex items-center gap-1.5 text-[11px] text-gray-400 hover:text-gray-300 cursor-pointer select-none flex-shrink-0">
+                    <input type="checkbox" id="autoDiscover" checked class="accent-cyan-500 w-3 h-3 cursor-pointer">
+                    <span class="hidden lg:inline">Ağ Keşfi</span>
+                </label>
+                <button id="scanBtn" onclick="startScan()" class="bg-cyan-500 hover:bg-cyan-600 text-[#0d1117] font-bold text-xs px-3 py-1.5 rounded-lg transition shadow-lg shadow-cyan-500/10 flex-shrink-0">
+                    Taramayı Başlat
+                </button>
+                <button id="stopBtn" onclick="stopScan()" title="Çalışan taramayı durdur" class="hidden bg-red-500/90 hover:bg-red-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition flex-shrink-0 whitespace-nowrap">
+                    <i class="fa-solid fa-stop"></i>
+                    <span class="lg:hidden">Dur</span>
+                    <span class="hidden lg:inline">Durdur</span>
+                </button>
+                <!-- Dar pencerede etiket kısalır, buton asla kaybolmaz -->
+                <button id="pdfBtn" onclick="generatePdf()" disabled title="PDF Raporu Üret" class="bg-[#1f242c] text-gray-500 border border-[#30363d] font-bold text-xs px-3 py-1.5 rounded-lg transition cursor-not-allowed flex-shrink-0 whitespace-nowrap">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span class="lg:hidden">PDF</span>
+                    <span class="hidden lg:inline">PDF Raporu Üret</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6">
+            
+            <!-- ====== 1. ANALİZ PANELİ ====== -->
+            <div id="tab-analiz-paneli" class="tab-content space-y-6">
+
+                <!-- TCP bağlantısı kurulan ama servis kanıtı bulunamayan portlar.
+                     Bunlar "açık port" olarak sayılmaz; ağdaki bir vekil sunucu
+                     veya güvenlik cihazı bağlantıyı karşılıyor olabilir. -->
+                <div id="unverifiedCard" class="hidden bg-[#161b22] border border-amber-500/40 rounded-xl p-4">
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+                        <div class="min-w-0">
+                            <h3 class="text-amber-400 font-bold text-sm">DOĞRULANAMAYAN BAĞLANTILAR</h3>
+                            <p class="text-xs text-gray-400 mt-1 leading-relaxed">
+                                Şu portlarda TCP bağlantısı kuruldu ancak hiçbir servis yanıtı alınamadı:
+                                <span id="unverifiedList" class="font-mono text-gray-300"></span>.
+                                Açık port olarak <strong>sayılmadılar</strong> — muhtemelen ağdaki bir
+                                vekil sunucu ya da güvenlik cihazı bağlantıyı karşılıyor.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Önceki taramaya göre değişim özeti. Yalnızca aynı hedefin
+                     daha eski bir taraması varsa görünür. -->
+                <div id="comparisonCard" class="hidden bg-[#161b22] border rounded-xl p-5">
+                    <div class="flex items-start justify-between gap-4 mb-3">
+                        <div class="min-w-0">
+                            <h3 id="comparisonTitle" class="text-sm font-bold tracking-wider">ÖNCEKİ TARAMAYA GÖRE DEĞİŞİM</h3>
+                            <p id="comparisonSummary" class="text-xs text-gray-400 mt-1"></p>
+                        </div>
+                        <span id="comparisonBadge" class="text-xs font-bold px-2.5 py-1 rounded border whitespace-nowrap flex-shrink-0"></span>
+                    </div>
+                    <div id="comparisonLists" class="grid grid-cols-3 gap-4 text-xs"></div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="col-span-2 bg-[#161b22] border border-[#30363d] rounded-xl p-5 relative overflow-hidden flex flex-col justify-between h-[360px]">
+                        <div class="absolute top-4 left-4 z-10">
+                            <span class="bg-emerald-500/10 text-emerald-400 text-xs px-2 py-1 rounded border border-emerald-500/20 font-mono">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-ping mr-1"></span> KANAL AKTİF
+                            </span>
+                        </div>
+                        <div class="absolute inset-0 flex items-center justify-center opacity-80">
+                            <!-- Yeni Siber Radar Yapısı -->
+                            <div class="relative w-64 h-64 flex items-center justify-center">
+                                <!-- Radar Halkaları -->
+                                <div class="absolute inset-0 border border-cyan-500/10 rounded-full"></div>
+                                <div class="absolute w-44 h-44 border border-cyan-500/20 rounded-full"></div>
+                                <div class="absolute w-24 h-24 border border-cyan-500/30 rounded-full"></div>
+                                
+                                <!-- Radar Dik Çizgileri -->
+                                <div class="absolute w-full h-[1px] bg-cyan-500/10"></div>
+                                <div class="absolute w-[1px] h-full bg-cyan-500/10"></div>
+                                
+                                <!-- Dönen Tarama Çizgisi (Animasyon Sınıfı: radar-sweep) -->
+                                <div id="radarSweep" class="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-500/0 via-cyan-500/0 to-cyan-500/30 hidden"></div>
+                            </div>
+                        </div>
+                        <div class="mt-auto z-10 flex justify-between items-end">
+                            <div>
+                                <p class="text-xs text-gray-500">Tahmin Edilen İşletim Sistemi</p>
+                                <p id="osLabel" class="text-xl font-bold text-white">-</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-gray-500">Durum</p>
+                                <p id="statusLabel" class="text-sm font-semibold text-gray-400">Taramaya Hazır</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6 flex flex-col justify-between h-[360px]">
+                        <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-4 flex-1 flex flex-col justify-between">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-xs font-bold text-gray-400">KRİTİK UYARILAR</h3>
+                                <span class="text-red-400 text-xs bg-red-400/10 border border-red-400/20 px-1.5 py-0.5 rounded">ZAFİYET</span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-16 h-16">
+                                    <canvas id="criticalChart"></canvas>
+                                </div>
+                                <div>
+                                    <p id="vulnCount" class="text-3xl font-bold text-white">0</p>
+                                    <p class="text-xs text-gray-500">Açık Port / Servis Tespit Edildi</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-4 flex-1 flex flex-col justify-between">
+                            <h3 class="text-xs font-bold text-gray-400 mb-2">TARAMA İLERLEME HIZI</h3>
+                            <div class="w-full bg-[#0d1117] h-2 rounded-full overflow-hidden border border-[#30363d]">
+                                <div id="progressBar" class="bg-cyan-500 h-full w-0 transition-all duration-300"></div>
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-500">
+                                <span id="progressText">%0 Tamamlandı</span>
+                                <span id="durationLabel">Süre: 0s</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-white tracking-wider flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span> OLAY KÜTÜĞÜ (AÇIK PORTLAR)
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-[#30363d] text-gray-400">
+                                    <th class="pb-3 font-semibold">Port</th>
+                                    <th class="pb-3 font-semibold">Servis</th>
+                                    <th class="pb-3 font-semibold">Banner (Sürüm)</th>
+                                    <th class="pb-3 font-semibold">Önem Derecesi</th>
+                                    <th class="pb-3 font-semibold">Analiz / Risk</th>
+                                </tr>
+                            </thead>
+                            <tbody id="portsTableBody" class="divide-y divide-[#1f242c]">
+                                <tr id="emptyPortRow">
+                                    <td colspan="5" class="py-8 text-center text-gray-500 italic">
+                                        Aktif bir tarama yok veya henüz açık port tespit edilmedi.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ====== 2. TEHDİT MERKEZİ (DİNAMİK ZAFİYET BİLGİLERİ) ====== -->
+            <div id="tab-tehdit-merkezi" class="tab-content hidden">
+                <div id="threatCardsContainer" class="grid grid-cols-2 gap-6">
+                    <div id="emptyThreatRow" class="col-span-2 py-12 text-center text-gray-500 italic bg-[#161b22] border border-[#30363d] rounded-xl">
+                        Aktif bir tarama yok veya henüz kritik bir siber tehdit/zafiyet tespit edilmedi.
+                    </div>
+                </div>
+            </div>
+
+            <!-- ====== 3. VARLIK YÖNETİMİ ====== -->
+            <!-- ====== 3. VARLIK YÖNETİMİ ====== -->
+            <div id="tab-varlik-yonetimi" class="tab-content hidden space-y-6">
+                <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-white tracking-wider">AĞDA TESPİT EDİLEN AKTİF CİHAZLAR (ASSETS)</h3>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="subnetInput" placeholder="Ağ Bloğu (örn: 192.168.1.0/24)" class="bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 w-56">
+                            <button id="subnetBtn" onclick="startSubnetScan()" class="bg-cyan-500 hover:bg-cyan-600 text-[#0d1117] font-bold text-xs px-3 py-1.5 rounded-lg transition">
+                                Ağ Keşfini Başlat
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-[#30363d] text-gray-400">
+                                    <th class="pb-3 font-semibold">IP Adresi</th>
+                                    <th class="pb-3 font-semibold">Tahmini İşletim Sistemi</th>
+                                    <th class="pb-3 font-semibold">Durum</th>
+                                    <th class="pb-3 font-semibold">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="assetsTableBody" class="divide-y divide-[#1f242c]">
+                                <tr id="emptyAssetRow">
+                                    <td colspan="4" class="py-8 text-center text-gray-500 italic">
+                                        Henüz alt ağ taraması yapılmadı veya aktif cihaz bulunamadı.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ====== 4. İŞLEMLER ====== -->
+            <div id="tab-islemler" class="tab-content hidden space-y-6">
+                <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5">
+                    <h3 class="text-sm font-bold text-white tracking-wider mb-4">GEÇMİŞ TARAMA GÜNLÜĞÜ</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="border-b border-[#30363d] text-gray-400">
+                                    <th class="pb-3 font-semibold">Tarih</th>
+                                    <th class="pb-3 font-semibold">Hedef IP</th>
+                                    <th class="pb-3 font-semibold">Bulunan Açık Port</th>
+                                    <th class="pb-3 font-semibold">İşletim Sistemi</th>
+                                    <th class="pb-3 font-semibold">Sonuç</th>
+                                    <th class="pb-3 font-semibold text-right">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody" class="divide-y divide-[#1f242c]">
+                                <tr id="emptyHistoryRow">
+                                    <td colspan="5" class="py-8 text-center text-gray-500 italic">
+                                        Henüz geçmiş bir tarama kaydı bulunmuyor.
+                                    </td>
+                                </tr>
+                            </tbody>
+                                <tr class="hover:bg-[#1f242c]/50 transition">
+                                    <td class="py-3 text-gray-400 text-xs">2026-07-16 15:56:54</td>
+                                    <td class="py-3 font-bold text-white">10.14.4.220</td>
+                                    <td class="py-3 font-semibold text-red-400">19 Port Açık</td>
+                                    <td class="py-3 text-gray-400">Linux / Unix (TTL: 64)</td>
+                                    <td class="py-3 text-emerald-400 text-xs">✔️ Başarılı / Rapor Üretildi</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ====== 5. UYUMLULUK ====== -->
+            <div id="tab-uyumluluk" class="tab-content hidden space-y-6">
+
+                <!-- Bu sekme daha önce sabit "Uyumlu" rozetleri gösteriyordu.
+                     Hiçbir kontrol yapılmadan uyumluluk iddia etmek yanıltıcı
+                     olduğu için kartlar, aracın hangi adımları uyguladığını ve
+                     NELERİ KAPSAMADIĞINI anlatan bilgilendirmeye çevrildi. -->
+                <div class="bg-[#161b22] border border-amber-500/30 rounded-xl p-5">
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
+                        <div>
+                            <h3 class="text-white font-bold text-sm mb-1">Bu sekme bir uyumluluk denetimi değildir</h3>
+                            <p class="text-sm text-gray-400 leading-relaxed">
+                                Aşağıdaki kartlar, SyberScan'in ilgili standartların <strong>hangi teknik adımlarını</strong>
+                                uyguladığını açıklar. Bir standarda uyumluluk; politika, süreç, risk yönetimi ve
+                                belgelendirme gereklerini de içerir ve bir tarama aracıyla belirlenemez.
+                                Buradaki bilgiler taramalarınıza göre değişmez.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5 flex flex-col justify-between h-[280px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-white font-bold text-lg">OWASP Top 10</h3>
+                                <span class="bg-[#1f242c] text-gray-400 border border-[#30363d] text-xs px-2 py-0.5 rounded">Kısmi kapsam</span>
+                            </div>
+                            <p class="text-sm text-gray-400 leading-relaxed mb-3">
+                                Bu araç, listedeki <strong>A06:2021 — Güncel Olmayan Bileşenler</strong> maddesine
+                                girdi sağlar: açık servislerin sürüm bilgisini banner üzerinden toplar.
+                            </p>
+                            <p class="text-xs text-gray-500 leading-relaxed">
+                                <strong class="text-gray-400">Kapsamaz:</strong> Diğer 9 madde (enjeksiyon,
+                                kimlik doğrulama, erişim kontrolü vb.) uygulama katmanı testi gerektirir.
+                            </p>
+                        </div>
+                        <div class="text-xs text-gray-500 font-mono">Liste sürümü: 2021</div>
+                    </div>
+
+                    <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5 flex flex-col justify-between h-[280px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-white font-bold text-lg">ISO/IEC 27001</h3>
+                                <span class="bg-[#1f242c] text-gray-400 border border-[#30363d] text-xs px-2 py-0.5 rounded">Destekleyici</span>
+                            </div>
+                            <p class="text-sm text-gray-400 leading-relaxed mb-3">
+                                <strong>A.8.8 — Teknik açıklıkların yönetimi</strong> maddesinin tespit ayağına
+                                katkı sunar: açık portların envanterini çıkarır ve taramalar arası değişimi kaydeder.
+                            </p>
+                            <p class="text-xs text-gray-500 leading-relaxed">
+                                <strong class="text-gray-400">Kapsamaz:</strong> Açıklıkların değerlendirilmesi,
+                                giderme süreci, kayıt tutma ve yönetim gözden geçirmesi kurumsal süreçlerdir.
+                            </p>
+                        </div>
+                        <div class="text-xs text-gray-500 font-mono">Madde: A.8.8 (2022 revizyonu)</div>
+                    </div>
+
+                    <div class="bg-[#161b22] border border-[#30363d] rounded-xl p-5 flex flex-col justify-between h-[280px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-white font-bold text-lg">NIST SP 800-115</h3>
+                                <span class="bg-[#1f242c] text-gray-400 border border-[#30363d] text-xs px-2 py-0.5 rounded">Yöntem referansı</span>
+                            </div>
+                            <p class="text-sm text-gray-400 leading-relaxed mb-3">
+                                Kılavuzun <strong>ağ keşfi</strong>, <strong>port tarama</strong> ve
+                                <strong>servis saptama</strong> adımları bu projenin tarama algoritmasının temelini
+                                oluşturur.
+                            </p>
+                            <p class="text-xs text-gray-500 leading-relaxed">
+                                <strong class="text-gray-400">Kapsamaz:</strong> Zafiyet doğrulama ve sızma
+                                (exploitation) aşamaları; bu araç sömürü denemesi yapmaz.
+                            </p>
+                        </div>
+                        <div class="text-xs text-gray-500 font-mono">Bölüm: 4.2 / 4.3</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        let discoveredPortsList = [];
+
+        // Sayfa Değiştirme (Tab Switch) Mekanizması
+        function switchTab(tabId) {
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => tab.classList.add('hidden'));
+
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+            const sidebarButtons = document.querySelectorAll('#sidebarMenu button');
+            sidebarButtons.forEach(btn => {
+                btn.classList.remove('bg-[#1f242c]', 'text-cyan-400');
+                btn.classList.add('text-gray-400');
+            });
+
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.remove('text-gray-400');
+            activeBtn.classList.add('bg-[#1f242c]', 'text-cyan-400');
+
+            const titleElement = document.getElementById('headerTitle');
+            const subElement = document.getElementById('headerSub');
+            const controlArea = document.getElementById('headerControlArea');
+
+            if (tabId === 'analiz-paneli') {
+                titleElement.innerText = "SİSTEM DURUMU - GLOBAL GÖRÜNÜM";
+                subElement.innerText = "Güvenlik Kontrol Paneli - Canlı Ağ Analizi";
+                controlArea.classList.remove('hidden');
+            } else if (tabId === 'tehdit-merkezi') {
+                titleElement.innerText = "TEHDİT MERKEZİ - SİBER ZAFİYETLER";
+                subElement.innerText = "Kritik Portlar ve Bilinen Açıkların Teknik Analizi";
+                controlArea.classList.add('hidden');
+            } else if (tabId === 'varlik-yonetimi') {
+                titleElement.innerText = "VARLIK YÖNETİMİ (ASSET MANAGEMENT)";
+                subElement.innerText = "Yerel Ağda Tespit Edilen Aktif Cihazlar";
+                controlArea.classList.add('hidden');
+            } else if (tabId === 'islemler') {
+                titleElement.innerText = "İŞLEMLER / TARAMA GEÇMİŞİ";
+                subElement.innerText = "Bu Oturumda Gerçekleştirilen Başarılı Taramalar";
+                controlArea.classList.add('hidden');
+            } else if (tabId === 'uyumluluk') {
+                titleElement.innerText = "UYUMLULUK STANDARTLARI (COMPLIANCE)";
+                subElement.innerText = "Yazılımın Uluslararası Siber Güvenlik Standartlarındaki Yeri";
+                controlArea.classList.add('hidden');
+            }
+        }
+
+        // Mini Grafik Tanımı (Tooltip kapatıldı)
+        // CDN'den Chart.js gelmezse grafik kurulmaz ama tarama çalışmaya devam eder.
+        let criticalChart = null;
+        try {
+        const ctx = document.getElementById('criticalChart').getContext('2d');
+        criticalChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [0, 100],
+                    backgroundColor: ['#ef4444', '#1f242c'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                cutout: '80%',
+                responsive: true,
+                maintainAspectRatio: false,
+                // Animasyon KAPALI. Tarama sırasında bu grafik saniyede ~7 kez
+                // güncelleniyor; animasyon açıkken pencere arka plandayken
+                // çizilemeyen kareler birikiyor ve pencereye dönüldüğünde
+                // hepsi birden işlenerek donmaya yol açıyordu.
+                animation: false,
+                plugins: { 
+                    legend: { display: false },
+                    tooltip: { enabled: false } // <-- Farenin üzerine gelindiğinde çıkan kutuyu kapatır
+                },
+                events: [] // Grafiğin fare hareketlerine (hover vb.) tepki vermesini tamamen engeller
+            }
+        });
+        } catch (e) {
+            console.error('Grafik başlatılamadı (Chart.js yüklenmemiş olabilir):', e);
+        }
+
+        // İlerleme ve Sayaç Güncelleme
+        // Python bu fonksiyonu saniyede ~7 kez çağırıyor. Değer değişmediyse
+        // DOM'a ve grafiğe hiç dokunmuyoruz; gereksiz yeniden çizim, tarama
+        // boyunca birikerek arayüzü ağırlaştırıyordu.
+        var _sonIlerleme = null;
+        function updateProgress(percentage, count, total) {
+            var imza = percentage + '|' + count + '|' + total;
+            if (imza === _sonIlerleme) return;
+            _sonIlerleme = imza;
+
+            document.getElementById('progressBar').style.width = percentage + '%';
+            document.getElementById('progressText').innerText = '%' + percentage + ' Tamamlandı';
+
+            document.getElementById('progressBar').dataset.total = total;
+            document.getElementById('vulnCount').innerHTML = count + `<span class="text-base font-normal text-gray-500 ml-1">/${total}</span>`;
+
+            if (criticalChart) {
+                criticalChart.data.datasets[0].data = [count, count === 0 ? 100 : 0];
+                criticalChart.update();
+            }
+        }
+
+        function setOsInfo(osName) {
+            document.getElementById('osLabel').innerText = osName;
+        }
+
+        function updateStatus(status) {
+            document.getElementById('statusLabel').innerText = status;
+        }
+
+        // Temizleme Fonksiyonu (Tek çatı altında birleştirildi)
+        function clearPortsTable() {
+    // Yeni tarama başlıyor: ilerleme hafızasını sıfırla ki aynı değerle
+    // gelen ilk güncelleme atlanmasın.
+    _sonIlerleme = null;
+
+    // 1. Olay Kütüğü tablosunu temizle
+    const portsTbody = document.getElementById('portsTableBody');
+    if (portsTbody) {
+        portsTbody.innerHTML = `
+            <tr id="emptyPortRow">
+                <td colspan="5" class="py-8 text-center text-gray-500 italic">
+                    Tarama başlatıldığında açık portlar burada listelenecektir.
+                </td>
+            </tr>
+        `;
+    }
+
+    // 2. Tehdit Merkezi kart alanını temizle
+    const threatContainer = document.getElementById('threatCardsContainer');
+    if (threatContainer) {
+        threatContainer.innerHTML = `
+            <div id="emptyThreatRow" class="col-span-full py-8 text-center text-gray-500 italic">
+                Tarama tamamlandığında tespit edilen zafiyet kartları burada görüntülenecektir.
+            </div>
+        `;
+    }
+}
+
+        // Önem derecesinin görsel karşılıkları.
+        // Derecenin KENDİSİ Python tarafında (core/scanner.py) belirlenir;
+        // burada sadece renklendirilir. Böylece ekran ile PDF raporu asla
+        // farklı bir önem derecesi göstermez.
+        const SEVERITY_STYLES = {
+            'Kritik': 'bg-red-500/10 text-red-400 border-red-500/20',
+            'Yüksek': 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+            'Orta':   'bg-amber-500/10 text-amber-400 border-amber-500/20',
+            'Düşük':  'bg-blue-500/10 text-blue-400 border-blue-500/20'
+        };
+
+        function severityBadge(severity) {
+            const style = SEVERITY_STYLES[severity]
+                || 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+            const label = severity || 'Açık';
+            const span = document.createElement('span');
+            span.className = `px-2 py-0.5 text-xs rounded border ${style}`;
+            span.textContent = label;
+            return span;
+        }
+
+        // Hiyerarşik Port Ekleme ve Sıralama Fonksiyonu
+        function addPortToTable(port, service, banner, desc, vuln, solution, severity) {
+    // === 1. OLAY KÜTÜĞÜ TABLOSUNA EKLEME ===
+    const portsTbody = document.getElementById('portsTableBody');
+    if (portsTbody) {
+        const emptyPortRow = document.getElementById('emptyPortRow');
+        if (emptyPortRow) emptyPortRow.remove();
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-[#1f242c]/50 transition border-b border-[#1f242c]";
+
+        // Banner hedeften geliyor -> innerHTML'e gömME, textContent ile yaz
+        tr.innerHTML = `
+            <td class="py-3 font-mono text-cyan-400 font-bold">${port}</td>
+            <td class="py-3 text-white font-semibold">${service}</td>
+            <td class="py-3 text-xs text-gray-400 font-mono" data-cell="banner"></td>
+            <td class="py-3 text-xs text-gray-300">${desc}</td>
+            <td class="py-3" data-cell="severity"></td>
+        `;
+        tr.querySelector('[data-cell="banner"]').textContent = banner || 'Banner Yok';
+        tr.querySelector('[data-cell="severity"]').appendChild(severityBadge(severity));
+        portsTbody.appendChild(tr);
+    }
+
+    // === 2. TEHDİT MERKEZİ KARTLARINA EKLEME ===
+    const threatContainer = document.getElementById('threatCardsContainer');
+    if (threatContainer) {
+        const emptyThreatRow = document.getElementById('emptyThreatRow');
+        if (emptyThreatRow) emptyThreatRow.remove();
+
+        // Çözüm parametresi boş veya undefined gelirse varsayılan metin koy
+        const safeSolution = solution && solution !== 'undefined' ? solution : 'Gerekli güvenlik güncellemelerini yapın ve port erişimlerini kısıtlayın.';
+
+        const sevStyle = SEVERITY_STYLES[severity] || 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+
+        const card = document.createElement('div');
+        card.className = "bg-[#161b22] border border-[#30363d] rounded-xl p-5 space-y-3 shadow-lg";
+        card.innerHTML = `
+            <div class="flex justify-between items-center">
+                <span class="${sevStyle} text-xs border px-2.5 py-1 rounded font-mono font-bold">PORT ${port}</span>
+                <span class="${sevStyle} text-xs border px-2 py-0.5 rounded font-bold" data-cell="sev"></span>
+            </div>
+            <h3 class="text-base font-bold text-white">${service} Servis Analizi</h3>
+            <p class="text-xs text-gray-400 leading-relaxed">${desc}</p>
+            
+            <div class="pt-3 border-t border-[#30363d] space-y-2 text-xs">
+                <div class="text-red-400 bg-red-500/10 p-2.5 rounded border border-red-500/20">
+                    <strong>⚠️ Tespit Edilen Risk:</strong> ${vuln}
+                </div>
+                <div class="text-emerald-400 bg-emerald-500/10 p-2.5 rounded border border-emerald-500/20">
+                    <strong>🛡️ Önerilen Çözüm:</strong> ${safeSolution}
+                </div>
+            </div>
+        `;
+        card.querySelector('[data-cell="sev"]').textContent = severity || 'Açık';
+        threatContainer.appendChild(card);
+    }
+}
+
+        // ===== ÖNCEKİ TARAMAYLA KARŞILAŞTIRMA =====
+
+        function clearComparison() {
+            const card = document.getElementById('comparisonCard');
+            if (card) card.classList.add('hidden');
+            const u = document.getElementById('unverifiedCard');
+            if (u) u.classList.add('hidden');
+        }
+
+        // Servis kanıtı bulunamayan portları uyarı şeridinde göster
+        function showUnverified(portlar) {
+            const card = document.getElementById('unverifiedCard');
+            const liste = document.getElementById('unverifiedList');
+            if (!card || !liste) return;
+            if (!portlar || !portlar.length) {
+                card.classList.add('hidden');
+                return;
+            }
+            const gosterilen = portlar.slice(0, 20).join(', ');
+            liste.textContent = gosterilen + (portlar.length > 20 ? ' …' : '');
+            card.classList.remove('hidden');
+        }
+
+        // Değişimin yönüne göre kartın rengi
+        const DIRECTION_STYLES = {
+            kotulesti: { border: 'border-red-500/40',     badge: 'bg-red-500/10 text-red-400 border-red-500/30',         title: 'text-red-400',     text: 'RİSK ARTTI' },
+            karisik:   { border: 'border-amber-500/40',   badge: 'bg-amber-500/10 text-amber-400 border-amber-500/30',   title: 'text-amber-400',   text: 'DEĞİŞİKLİK VAR' },
+            iyilesti:  { border: 'border-emerald-500/40', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', title: 'text-emerald-400', text: 'RİSK AZALDI' },
+            degismedi: { border: 'border-[#30363d]',      badge: 'bg-[#1f242c] text-gray-400 border-[#30363d]',          title: 'text-gray-300',    text: 'DEĞİŞİKLİK YOK' }
+        };
+
+        function buildComparisonList(baslik, renk, items, formatter) {
+            const box = document.createElement('div');
+            box.className = "bg-[#0d1117] border border-[#30363d] rounded-lg p-3";
+
+            const h = document.createElement('div');
+            h.className = `font-bold mb-2 ${renk}`;
+            h.textContent = `${baslik} (${items.length})`;
+            box.appendChild(h);
+
+            if (!items.length) {
+                const bos = document.createElement('div');
+                bos.className = "text-gray-600 italic";
+                bos.textContent = "yok";
+                box.appendChild(bos);
+                return box;
+            }
+
+            items.slice(0, 6).forEach(function (it) {
+                const satir = document.createElement('div');
+                satir.className = "text-gray-300 py-0.5 truncate";
+                satir.textContent = formatter(it);
+                satir.title = formatter(it);
+                box.appendChild(satir);
+            });
+            if (items.length > 6) {
+                const fazla = document.createElement('div');
+                fazla.className = "text-gray-500 pt-1";
+                fazla.textContent = `+${items.length - 6} tane daha`;
+                box.appendChild(fazla);
+            }
+            return box;
+        }
+
+        function showComparison(data) {
+            const card = document.getElementById('comparisonCard');
+            if (!card) return;
+
+            // İlk tarama: karşılaştıracak önceki kayıt yok
+            if (!data) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            const style = DIRECTION_STYLES[data.direction] || DIRECTION_STYLES.degismedi;
+            card.className = `bg-[#161b22] border rounded-xl p-5 ${style.border}`;
+            card.classList.remove('hidden');
+
+            const title = document.getElementById('comparisonTitle');
+            title.className = `text-sm font-bold tracking-wider ${style.title}`;
+
+            const badge = document.getElementById('comparisonBadge');
+            badge.className = `text-xs font-bold px-2.5 py-1 rounded border whitespace-nowrap flex-shrink-0 ${style.badge}`;
+            badge.textContent = style.text;
+
+            document.getElementById('comparisonSummary').textContent = data.summary || '';
+
+            const lists = document.getElementById('comparisonLists');
+            lists.innerHTML = '';
+            lists.appendChild(buildComparisonList(
+                "YENİ AÇILAN", "text-red-400", data.opened || [],
+                f => `${f.port} — ${f.service || '?'} (${f.severity || '-'})`
+            ));
+            lists.appendChild(buildComparisonList(
+                "KAPANAN", "text-emerald-400", data.closed || [],
+                f => `${f.port} — ${f.service || '?'}`
+            ));
+            lists.appendChild(buildComparisonList(
+                "SÜRÜM DEĞİŞTİ", "text-amber-400", data.changed || [],
+                c => `${c.port} — ${c.service || '?'}`
+            ));
+        }
+
+        // ===== SAYFA DONMA İZLEYİCİSİ (TEŞHİS) =====
+        // WebView2 çizim süreci tıkandığında Windows pencereyi hâlâ "sağlıklı"
+        // görür; yani donmayı ancak sayfanın KENDİSİ fark edebilir. Kareler
+        // arasında uzun boşluk oluşursa, sayfa toparladığı anda Python'a
+        // bildiriyoruz.
+        (function sayfaDonmaIzleyici() {
+            var esikMs = 2000;
+            var sonKare = performance.now();
+            // Çok küçük bir başlangıç değeri: 0 olsaydı sayfa açıldıktan
+            // sonraki ilk 15 saniyedeki donmalar bastırılırdı.
+            var sonBildirim = -1e9;
+
+            // AYIRT EDİCİ ÖLÇÜT:
+            // requestAnimationFrame, pencere küçültülünce veya başka bir pencere
+            // tarafından kapatılınca DURUR — bu bir donma değildir. Zamanlayıcılar
+            // ise arka planda çalışmaya devam eder; ancak ana thread GERÇEKTEN
+            // bloklanmışsa onlar da durur. İkisini karşılaştırarak gerçek donmayı
+            // arka plandan ayırıyoruz.
+            var sonTimerTik = performance.now();
+            setInterval(function () { sonTimerTik = performance.now(); }, 250);
+
+            function kare() {
+                var simdi = performance.now();
+                var bosluk = simdi - sonKare;
+                sonKare = simdi;
+
+                if (bosluk > esikMs && (simdi - sonBildirim) > 15000) {
+                    var timerBoslugu = simdi - sonTimerTik;
+
+                    sonBildirim = simdi;
+
+                    // Zamanlayıcı çalışmaya devam etmişse ana thread bloklu
+                    // değildi: sayfa yalnızca arka plandaydı. Bunu yığın izi
+                    // dökmeden, yalnızca zaman çizelgesine not düşüyoruz.
+                    var arkaPlan = (timerBoslugu < 1000);
+                    var baglam = {
+                        durum: (document.getElementById('statusLabel') || {}).innerText || '',
+                        ilerleme: (document.getElementById('progressText') || {}).innerText || '',
+                        acikSekme: (document.querySelector('.tab-content:not(.hidden)') || {}).id || '',
+                        portSatiri: document.querySelectorAll('#portsTableBody tr').length,
+                        cihazSatiri: document.querySelectorAll('#assetsTableBody tr').length,
+                        gecmisSatiri: document.querySelectorAll('#historyTableBody tr').length,
+                        tehditKarti: document.querySelectorAll('#threatCardsContainer > div').length,
+                        gorunurluk: document.visibilityState,
+                        odakta: document.hasFocus(),
+                        timerBosluguMs: Math.round(timerBoslugu),
+                        arkaPlanMi: arkaPlan
+                    };
+                    try {
+                        if (window.pywebview && pywebview.api && pywebview.api.py_report_freeze) {
+                            pywebview.api.py_report_freeze(Math.round(bosluk), JSON.stringify(baglam));
+                        }
+                    } catch (e) { /* bildirim başarısız olursa sessiz geç */ }
+                }
+                requestAnimationFrame(kare);
+            }
+            requestAnimationFrame(kare);
+        })();
+
+        // ===== UYGULAMA İÇİ MESAJ KUTUSU =====
+        // pywebview 6'da window.show_message() YOK; Python tarafından gelen
+        // bildirimleri bu modal ile gösteriyoruz.
+        function showAppMessage(title, message) {
+            document.getElementById('appMessageTitle').textContent = title || 'Bilgi';
+            document.getElementById('appMessageBody').textContent = message || '';
+            document.getElementById('appMessageOverlay').classList.remove('hidden');
+        }
+
+        function closeAppMessage() {
+            document.getElementById('appMessageOverlay').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeAppMessage();
+        });
+
+        function stopScan() {
+            const b = document.getElementById('stopBtn');
+            if (b) {
+                b.disabled = true;
+                b.classList.add('opacity-50');
+            }
+            pywebview.api.py_stop_scan();
+        }
+
+        // raporVar: Python tarafında raporlanabilir bir sonuç oluştu mu?
+        // Geçersiz hedef / ulaşılamayan sistem durumunda false gelir.
+        function finishScan(duration, count, raporVar) {
+        // Butonu HER ŞEYDEN ÖNCE serbest bırak; alttaki satırlardan biri hata
+        // verse bile arayüz "Taranıyor..." konumunda kilitli kalmasın.
+        document.getElementById('scanBtn').disabled = false;
+        document.getElementById('scanBtn').innerText = "Taramayı Başlat";
+        document.getElementById('scanBtn').classList.remove('opacity-50');
+        document.getElementById('stopBtn').classList.add('hidden');
+
+        document.getElementById('radarSweep').classList.remove('animate-radar');
+        const formattedDuration = String(duration).replace('.', ',');
+        document.getElementById('durationLabel').innerText = "Süre: " + formattedDuration + "s";
+
+        if (raporVar === false) { disablePdfButton(); } else { enablePdfButton(); }
+
+        // Geçmiş satırı artık burada elle eklenmiyor: Python tarama bitince
+        // kaydı veri tabanına yazıp tabloyu oradan tazeliyor. Böylece satır
+        // kendi kayıt kimliğiyle geliyor ve "Detay"/"PDF" butonları çalışıyor.
+}
+
+        function startScan() {
+            const ip = document.getElementById('targetIp').value.trim();
+            const ports = document.getElementById('targetPorts').value.trim();
+            if(!ip) return;
+
+            document.getElementById('scanBtn').disabled = true;
+            document.getElementById('scanBtn').innerText = "Taranıyor...";
+            document.getElementById('scanBtn').classList.add('opacity-50');
+
+            // Tarama sürerken durdurma butonunu göster
+            const stopBtn = document.getElementById('stopBtn');
+            stopBtn.classList.remove('hidden');
+            stopBtn.disabled = false;
+            stopBtn.classList.remove('opacity-50');
+
+            clearComparison();
+
+            const autoDiscover = document.getElementById('autoDiscover').checked;
+            pywebview.api.py_start_scan(ip, ports, autoDiscover);
+            document.getElementById('radarSweep').classList.add('animate-radar');
+        }
+
+        function generatePdf() {
+            const ip = document.getElementById('targetIp').value.trim();
+            pywebview.api.py_generate_pdf(ip);
+        }
+
+            // Arayüz tamamen yüklendiğinde Python'dan veri tabanı geçmişini talep et
+            window.addEventListener('pywebviewready', function() {
+            const historyTbody = document.getElementById('historyTableBody');
+            if (historyTbody) {
+            historyTbody.innerHTML = ''; // Eski kalıntıları ve "Kayıt bulunmuyor" satırını tek hamlede siler
+    }
+    pywebview.api.py_load_history();
+});
+
+        // Geçmişin tamamını tek seferde yeniler
+        function loadHistoryRows(rows) {
+    const historyTbody = document.getElementById('historyTableBody');
+    if (!historyTbody) return;
+    historyTbody.innerHTML = '';
+    (rows || []).forEach(function (r) {
+        appendHistoryRow(r.id, r.date, r.ip, r.count, r.os, r.duration, r.hasDetails);
+    });
+}
+
+        function appendHistoryRow(scanId, date, ip, count, os, duration, hasDetails) {
+    const historyTbody = document.getElementById('historyTableBody');
+    if (!historyTbody) return;
+
+    // Özette açık port yazıyor ama bulgusu saklanmamışsa bu, bulgu kaydı
+    // eklenmeden önce yapılmış eski bir taramadır.
+    const eksikKayit = count > 0 && !hasDetails;
+
+    const hTr = document.createElement('tr');
+    hTr.className = "hover:bg-[#1f242c]/50 transition border-b border-[#1f242c]";
+    hTr.innerHTML = `
+        <td class="py-3 text-gray-400 text-xs">${date}</td>
+        <td class="py-3 font-bold text-white">${ip}</td>
+        <td class="py-3 font-semibold ${eksikKayit ? 'text-gray-500' : 'text-red-400'}" data-cell="count"></td>
+        <td class="py-3 text-gray-400">${os}</td>
+        <td class="py-3 text-emerald-400 text-xs">✔️ Süre: ${String(duration).replace('.', ',')}s</td>
+        <td class="py-3 text-right whitespace-nowrap" data-cell="actions"></td>
+    `;
+
+    const sayiHucre = hTr.querySelector('[data-cell="count"]');
+    sayiHucre.textContent = count + " Port Açık";
+    if (eksikKayit) {
+        const not = document.createElement('span');
+        not.className = "block text-[10px] text-gray-600 font-normal";
+        not.textContent = "detay kaydedilmemiş";
+        sayiHucre.appendChild(not);
+    }
+
+    const actions = hTr.querySelector('[data-cell="actions"]');
+
+    if (eksikKayit) {
+        // Çalışmayacak butonlar göstermek yerine tek anlamlı eylemi sun
+        const rescanBtn = document.createElement('button');
+        rescanBtn.className = "bg-[#1f242c] hover:bg-cyan-500 hover:text-[#0d1117] text-gray-400 text-xs px-2.5 py-1 rounded border border-[#30363d] transition";
+        rescanBtn.textContent = "Yeniden Tara";
+        rescanBtn.title = "Bu tarama, bulgular kaydedilmeye başlanmadan önce yapılmış. "
+                        + "Detay ve rapor için hedefi yeniden tarayın.";
+        rescanBtn.onclick = function () {
+            setTargetIp(ip);
+            switchTab('analiz-paneli');
+            setTimeout(startScan, 100);
+        };
+        actions.appendChild(rescanBtn);
+        historyTbody.appendChild(hTr);
+        return;
+    }
+
+    // Bulgular saklandığı için detay görüntülenebilir ve rapor yeniden üretilebilir
+    if (count > 0) {
+        const detailBtn = document.createElement('button');
+        detailBtn.className = "bg-[#1f242c] hover:bg-cyan-500 hover:text-[#0d1117] text-gray-300 text-xs px-2.5 py-1 rounded border border-[#30363d] transition mr-2";
+        detailBtn.textContent = "Detay";
+        detailBtn.title = "Bu taramanın bulgularını panelde göster";
+        detailBtn.onclick = function () { pywebview.api.py_show_scan_details(scanId); };
+        actions.appendChild(detailBtn);
+    }
+
+    const pdfBtn = document.createElement('button');
+    pdfBtn.className = "bg-[#1f242c] hover:bg-cyan-500 hover:text-[#0d1117] text-gray-300 text-xs px-2.5 py-1 rounded border border-[#30363d] transition";
+    pdfBtn.textContent = "PDF";
+    pdfBtn.title = "Bu taramanın raporunu yeniden üret";
+    pdfBtn.onclick = function () { pywebview.api.py_generate_pdf_from_history(scanId); };
+    actions.appendChild(pdfBtn);
+
+    historyTbody.appendChild(hTr);
+}
+
+// Geçmiş tarama görüntülenirken hedef kutusunu ve PDF butonunu ayarla
+function setTargetIp(ip) {
+    const el = document.getElementById('targetIp');
+    if (el && ip) el.value = ip;
+}
+
+function enablePdfButton() {
+    const b = document.getElementById('pdfBtn');
+    if (!b) return;
+    b.disabled = false;
+    b.classList.remove('bg-[#1f242c]', 'text-gray-500', 'cursor-not-allowed');
+    b.classList.add('bg-cyan-500', 'text-[#0d1117]', 'hover:bg-cyan-600');
+}
+
+// Raporlanacak sonuç yoksa buton pasif kalmalı; aksi halde kullanıcı
+// tıklayıp "rapor üretilemiyor" uyarısıyla karşılaşıyor.
+function disablePdfButton() {
+    const b = document.getElementById('pdfBtn');
+    if (!b) return;
+    b.disabled = true;
+    b.classList.add('bg-[#1f242c]', 'text-gray-500', 'cursor-not-allowed');
+    b.classList.remove('bg-cyan-500', 'text-[#0d1117]', 'hover:bg-cyan-600');
+}
+
+    function startSubnetScan() {
+    const subnet = document.getElementById('subnetInput').value.trim();
+    if (!subnet) return;
+
+    beginSubnetScan();
+    pywebview.api.py_start_subnet_scan(subnet);
+}
+
+// Keşif hem elle hem de port taraması sonrası otomatik başlayabildiği için
+// buton durumu tek bir yerden yönetiliyor.
+function beginSubnetScan() {
+    const b = document.getElementById('subnetBtn');
+    if (!b) return;
+    b.disabled = true;
+    b.innerText = "Taranıyor...";
+    b.classList.add('opacity-50');
+}
+
+// Otomatik keşifte hangi ağ bloğunun tarandığını kullanıcıya göster
+function setSubnetInput(cidr) {
+    const el = document.getElementById('subnetInput');
+    if (el) el.value = cidr;
+}
+
+function clearAssetsTable() {
+    const tbody = document.getElementById('assetsTableBody');
+    if (tbody) tbody.innerHTML = '';
+}
+
+function addAssetToTable(ip, os, status) {
+    const tbody = document.getElementById('assetsTableBody');
+    if (!tbody) return;
+
+    const tr = document.createElement('tr');
+    tr.className = "hover:bg-[#1f242c]/50 transition";
+    tr.innerHTML = `
+        <td class="py-3 font-bold text-cyan-400">${ip}</td>
+        <td class="py-3 text-white">${os}</td>
+        <td class="py-3"><span class="px-2 py-0.5 text-xs rounded border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">${status}</span></td>
+        <td class="py-3">
+            <button onclick="selectTargetIp('${ip}')" class="bg-[#1f242c] hover:bg-cyan-500 hover:text-[#0d1117] text-gray-300 text-xs px-2.5 py-1 rounded border border-[#30363d] transition">
+                Port Taramasına Al
+            </button>
+        </td>
+    `;
+    tbody.appendChild(tr);
+}
+
+function finishSubnetScan(count) {
+    document.getElementById('subnetBtn').disabled = false;
+    document.getElementById('subnetBtn').innerText = "Ağ Keşfini Başlat";
+    document.getElementById('subnetBtn').classList.remove('opacity-50');
+}
+
+function selectTargetIp(ip) {
+    // 1. Hedef IP kutusunu seçilen IP ile doldur
+    document.getElementById('targetIp').value = ip;
+    
+    // 2. Analiz paneline geçiş yap
+    switchTab('analiz-paneli');
+    
+    // Arayüz sekme geçişini tamamladıktan 100ms sonra taramayı başlatır
+    setTimeout(() => {
+        startScan();
+    }, 100);
+}
+
+    </script>
+
+    <!-- Uygulama içi mesaj kutusu (pywebview'ın show_message'ı olmadığı için) -->
+    <div id="appMessageOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
+        <div class="bg-[#161b22] border border-[#30363d] rounded-xl shadow-2xl max-w-lg w-full p-6">
+            <h3 id="appMessageTitle" class="text-base font-bold text-white mb-3">Bilgi</h3>
+            <p id="appMessageBody" class="text-sm text-gray-300 leading-relaxed whitespace-pre-line"></p>
+            <div class="mt-5 text-right">
+                <button onclick="closeAppMessage()" class="bg-cyan-500 hover:bg-cyan-600 text-[#0d1117] font-bold text-xs px-4 py-2 rounded-lg transition">
+                    Tamam
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
